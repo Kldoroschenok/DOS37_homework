@@ -1,0 +1,42 @@
+services:
+  db:
+    image: mariadb:11
+    container_name: inventory-db
+    environment:
+      MARIADB_ROOT_PASSWORD: rootpass
+      MARIADB_DATABASE: inventory
+      MARIADB_USER: inventory
+      MARIADB_PASSWORD: inventory_pass
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - inventorydata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  memcached:
+    image: memcached:1.6-alpine
+    container_name: inventory-cache
+
+  app:
+    build: .
+    container_name: inventory-app
+    ports:
+      - "3000:3000"
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: inventory
+      DB_PASSWORD: inventory_pass
+      DB_NAME: inventory
+      MEMCACHED_HOST: memcached:11211
+    depends_on:
+      db:
+        condition: service_healthy
+      memcached:
+        condition: service_started
+
+volumes:
+  inventorydata:
